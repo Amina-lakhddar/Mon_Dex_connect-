@@ -1,4 +1,5 @@
 import { creatures, rechercherPokemon, getPokemonDetail} from "./services/api.js";
+import { souvegarder_favoris } from "./storage.js";
 
 
 
@@ -40,6 +41,9 @@ export function afficher(creatures) {
         creatures.map(function (creature) {
             return `
                 <article class="flex flex-col gap-3 h-100 rounded-card w-[80%] bg-white border-2 border-orange-500 p-3 pb-4 transition-transform duration-300 hover:-translate-y-1 lg:w-[30%]">
+                     <button class="btn-favori" data-id="${creature.id}">
+                        ☆
+                    </button>
                     <div class="relative flex h-36 items-center justify-center rounded-xl bg-brand-light">
                         <img src="${creature.image}" alt="" class="img_card">
                         <span class="span-card">${creature.id}</span>
@@ -653,6 +657,18 @@ panneau_detail.addEventListener("click", function(event) {
 });
 
 afficherEquipe();
+
+
+
+
+// ajouter au favoris :
+export const favoris=[];
+export function ajouter_favoris(id){
+    if(!favoris.includes(id)){
+        favoris.push(id);
+        souvegarder_favoris(favoris)
+    }
+};
 
 // -------------------------------------------------------------
 // 7. RÈGLES DE L'ÉQUIPE
