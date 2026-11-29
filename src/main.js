@@ -1,5 +1,5 @@
 import { getData, creatures, incrementerOffset, decrementerOffset} from "./services/api.js";
-import { afficher, section_article ,filter, rechercher,effacerRecherche, detail, ajouter,ajouterEquipe} from "./ui.js";
+import { afficher, section_article ,filter, rechercher,effacerRecherche, detail, ajouter,ajouterEquipe, ajouter_favoris, favoris, charger_favoris,retirer_favoris} from "./ui.js";
 
 
 async function chargerListe() {
@@ -122,3 +122,33 @@ panneau_detail.addEventListener("click", async function(event) {
     }
 
 });
+
+
+// ajouter ou retirer de favoris 
+section_article.addEventListener("click",(e)=>{
+    let id=e.target.dataset.id;
+    // id=Number(id.replace("#",""))
+    // console.log(id)
+    if(e.target.classList.contains("btn-favori")){
+        if(!favoris.includes(id)){
+            ajouter_favoris(id)
+            // console.log(favoris)
+            // afficher(creatures)
+        }else{
+            retirer_favoris(id);
+            // console.log(favoris)
+            // afficher(creatures);
+        }
+        afficher(creatures)
+    }
+});
+
+
+const btn_favoris=document.querySelector(".favoris");
+// console.log(btn_favoris);
+btn_favoris.addEventListener("click",async ()=>{
+    let creatures=await charger_favoris();
+    // console.log(creatures)
+    afficher(creatures)
+    detail()
+})
