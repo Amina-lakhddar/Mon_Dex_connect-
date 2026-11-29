@@ -1,5 +1,5 @@
 import { creatures, rechercherPokemon, getPokemonDetail} from "./services/api.js";
-import { souvegarder_favoris } from "./storage.js";
+import { lire_favoris, souvegarder_favoris } from "./storage.js";
 
 
 
@@ -662,7 +662,7 @@ afficherEquipe();
 
 
 // ajouter au favoris :
-export const favoris=[];
+export let favoris=lire_favoris();
 export function ajouter_favoris(id){
     if(!favoris.includes(id)){
         favoris.push(id);
@@ -670,6 +670,30 @@ export function ajouter_favoris(id){
     }
 };
 
+// retirer de favoris :
+export function retirer_favoris(id){
+    if(favoris.includes(id)){
+        favoris=favoris.filter((elem)=>{
+            return elem===id;
+        })
+    }
+    souvegarder_favoris(favoris)
+}
+
+
+
+
+export async function charger_favoris(){
+    let promises=favoris.map((elem)=>{
+        let id=Number(elem.replace("#",""))
+        return getPokemonDetail(id)
+    })
+
+    let result= await Promise.all(promises);
+    return result;
+}
+
+// localStorage.clear()
 // -------------------------------------------------------------
 // 7. RÈGLES DE L'ÉQUIPE
 // 6 créatures au maximum, pas de doublon, un message clair quand
