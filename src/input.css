@@ -121,3 +121,12 @@
 .message-error {
     color: red;
 }
+
+
+.btn-favori {
+    background: none;
+    border: none;
+    font-size: 25px;
+    color: gold;
+    cursor: pointer;
+}
