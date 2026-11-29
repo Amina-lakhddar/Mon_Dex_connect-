@@ -1,4 +1,5 @@
 import { creatures, rechercherPokemon, getPokemonDetail} from "./services/api.js";
+import { lire_favoris, souvegarder_favoris } from "./storage.js";
 
 
 
@@ -40,6 +41,9 @@ export function afficher(creatures) {
         creatures.map(function (creature) {
             return `
                 <article class="flex flex-col gap-3 h-100 rounded-card w-[80%] bg-white border-2 border-orange-500 p-3 pb-4 transition-transform duration-300 hover:-translate-y-1 lg:w-[30%]">
+                     <button class="btn-favori" data-id="${creature.id}">
+                        ${favoris.includes(creature.id) ? "★" : "☆"}
+                    </button>
                     <div class="relative flex h-36 items-center justify-center rounded-xl bg-brand-light">
                         <img src="${creature.image}" alt="" class="img_card">
                         <span class="span-card">${creature.id}</span>
@@ -63,25 +67,6 @@ export function afficher(creatures) {
     ;
 }
 
-
-// section_article.addEventListener("click", function (event) {
-
-//     let bouton = event.target.closest("button[data-action='ajouter']");
-
-//     if (!bouton) {
-//         return;
-//     }
-
-//     let id = bouton.dataset.id;
-
-//     let creature = creatures.find(function (element) {
-//         return String(element.id) === id;
-//     });
-
-//     if (creature) {
-//         ajouterEquipe(creature);
-//     }
-// });
 // // Supprimez les cartes écrites à la main dans index.html et
 // // construisez la grille à partir du tableau `creatures`.
 // // -------------------------------------------------------------
@@ -89,122 +74,168 @@ export function afficher(creatures) {
 
 // // -------------------------------------------------------------
 // 2. DÉTAIL
-export function detail(){
-  // let liste_article =document.getElementById("grid");
-  // console.log(liste_article.textContent);
-  
-  let panneau_detail=document.getElementById("detail");
-  let articles=document.querySelectorAll("article");
-  
-  articles.forEach(function(article){
-    article.addEventListener("click",async function(){
-        if(article.dataset.loading==="true"){
-            return;
-        }
 
-      let id_creature=article.querySelector("span");
-      let id=Number(id_creature.textContent.replace("#","").trim());
-      article.dataset.loading="true";
-      article.classList.add("opacity-50","pointer-events-none");
+export function detail() {
 
-      panneau_detail.innerHTML="<p>Chargement...</p>";
-      try{
-        let pokemon= await getPokemonDetail(id);
-        if (pokemon === null) {
-            panneau_detail.innerHTML = "<p>Erreur de chargement !</p>";
-            return;
-}
+    let panneau_detail = document.getElementById("detail");
+    let articles = document.querySelectorAll("article");
 
-        panneau_detail.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <span class="font-mono text-sm text-ink">
-                            ${pokemon.id} · Détail
-                        </span>
+    articles.forEach(function(article) {
 
-                        <button type="button" id="fermer-detail"
-                            aria-label="Fermer le détail"
-                            class="btn-outline w-11 px-0">
-                            ✕
+        article.addEventListener("click", async function(event) {
+
+            // Ne pas ouvrir le détail si on clique sur un bouton
+            if (event.target.closest("button")) {
+                return;
+            }
+
+            if (article.dataset.loading === "true") {
+                return;
+            }
+
+            let id_creature = article.querySelector("span");
+            let id = Number(id_creature.textContent.replace("#", "").trim());
+
+            // Désactiver la carte
+            article.dataset.loading = "true";
+            article.classList.add("opacity-50", "pointer-events-none");
+
+            // Fonction charger détail
+            async function chargerDetail() {
+
+                panneau_detail.innerHTML = "<p>Chargement...</p>";
+
+                try {
+
+                    let pokemon = await getPokemonDetail(id);
+
+                    // Vide
+                    if (pokemon === null) {
+
+                        creatureSelectionnee = null;
+
+                        panneau_detail.innerHTML = `
+                            <p>Aucun Pokémon trouvé.</p>
+
+                            <button type="button" id="fermer-detail" class="btn-outline">
+                                Fermer
+                            </button>
+                        `;
+
+                        return;
+                    }
+
+                    // Succès
+                    creatureSelectionnee = pokemon;
+
+                    panneau_detail.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="font-mono text-sm text-ink">
+                                ${pokemon.id} · Détail
+                            </span>
+
+                            <button type="button" id="fermer-detail"
+                                aria-label="Fermer le détail"
+                                class="btn-outline w-11 px-0">
+                                ✕
+                            </button>
+                        </div>
+
+                        <div class="flex h-48 items-center justify-center rounded-2xl bg-brand-light">
+                            <img src="${pokemon.image}" alt="${pokemon.name}" class="img_card">
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <h2 class="font-display text-3xl font-extrabold text-orange-700">
+                                ${pokemon.name}
+                            </h2>
+
+                            <span class="rounded-full bg-orange-500 px-3 py-1 text-sm font-bold text-white">
+                                ${pokemon.type}
+                            </span>
+                        </div>
+
+                        <div class="flex flex-col gap-2 text-sm">
+
+                            <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2">
+                                <span class="font-bold text-orange-700">PV</span>
+                                <span class="h-3 rounded-full bg-ground">
+                                    <span class="block h-3 rounded-full bg-orange-500"
+                                        style="width: ${Math.min(pokemon.stats.hp / 255 * 100, 100)}%">
+                                    </span>
+                                </span>
+                                <span class="text-right font-mono">${pokemon.stats.hp}</span>
+                            </div>
+
+                            <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2">
+                                <span class="font-bold text-orange-700">Attaque</span>
+                                <span class="h-3 rounded-full bg-ground">
+                                    <span class="block h-3 rounded-full bg-orange-500"
+                                        style="width: ${Math.min(pokemon.stats.attack / 255 * 100, 100)}%">
+                                    </span>
+                                </span>
+                                <span class="text-right font-mono">${pokemon.stats.attack}</span>
+                            </div>
+
+                            <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2">
+                                <span class="font-bold text-orange-700">Défense</span>
+                                <span class="h-3 rounded-full bg-ground">
+                                    <span class="block h-3 rounded-full bg-orange-500"
+                                        style="width: ${Math.min(pokemon.stats.defence / 255 * 100, 100)}%">
+                                    </span>
+                                </span>
+                                <span class="text-right font-mono">${pokemon.stats.defence}</span>
+                            </div>
+
+                        </div>
+
+                        <div class="flex flex-col gap-2 text-sm">
+                            <p><strong>Taille :</strong> ${pokemon.height} m</p>
+                            <p><strong>Poids :</strong> ${pokemon.weight} kg</p>
+                            <p><strong>Capacités :</strong> ${pokemon.abilities.join(", ")}</p>
+                        </div>
+
+                        <button id="detail-add" type="button" class="btn-primary">
+                            Ajouter à l'équipe
                         </button>
-                    </div>
+                    `;
 
-                    <div class="flex h-48 items-center justify-center rounded-2xl bg-brand-light">
-                        <img src="${pokemon.image}" alt="${pokemon.name}" class="img_card">
-                    </div>
+                } catch (error) {
 
-                    <div class="flex items-center justify-between">
-                        <h2 class="font-display text-3xl font-extrabold text-orange-700">
-                            ${pokemon.name}
-                        </h2>
+                    // Erreur
+                    creatureSelectionnee = null;
 
-                        <span class="rounded-full bg-orange-500 px-3 py-1 text-sm font-bold text-white">
-                            ${pokemon.type}
-                        </span>
-                    </div>
+                    panneau_detail.innerHTML = `
+                        <p>Une erreur est survenue. Vérifiez votre connexion.</p>
 
-                    <div class="flex flex-col gap-2 text-sm">
+                        <button type="button" id="reessayer-detail" class="btn-outline">
+                            Réessayer
+                        </button>
 
-                        <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2">
-                            <span class="font-bold text-orange-700">PV</span>
-                            <span class="h-3 rounded-full bg-ground">
-                                <span class="block h-3 rounded-full bg-orange-500"
-                                    style="width: ${Math.min(pokemon.stats.hp / 255 * 100, 100)}%">
-                                </span>
-                            </span>
-                            <span class="text-right font-mono">${pokemon.stats.hp}</span>
-                        </div>
+                        <button type="button" id="fermer-detail" class="btn-outline">
+                            Fermer
+                        </button>
+                    `;
 
-                        <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2">
-                            <span class="font-bold text-orange-700">Attaque</span>
-                            <span class="h-3 rounded-full bg-ground">
-                                <span class="block h-3 rounded-full bg-orange-500"
-                                    style="width: ${Math.min(pokemon.stats.attack / 255 * 100, 100)}%">
-                                </span>
-                            </span>
-                            <span class="text-right font-mono">${pokemon.stats.attack}</span>
-                        </div>
+                    console.log("Erreur détail :", error);
+                }
+            }
 
-                        <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2">
-                            <span class="font-bold text-orange-700">Défense</span>
-                            <span class="h-3 rounded-full bg-ground">
-                                <span class="block h-3 rounded-full bg-orange-500"
-                                    style="width: ${Math.min(pokemon.stats.defence / 255 * 100, 100)}%">
-                                </span>
-                            </span>
-                            <span class="text-right font-mono">${pokemon.stats.defence}</span>
-                        </div>
+            await chargerDetail();
 
-                    </div>
+            // Réactiver la carte
+            article.dataset.loading = "false";
+            article.classList.remove("opacity-50", "pointer-events-none");
 
-                    <div class="flex flex-col gap-2 text-sm">
-                        <p><strong>Taille :</strong> ${pokemon.height} m</p>
-                        <p><strong>Poids :</strong> ${pokemon.weight} kg</p>
-                        <p><strong>Capacités :</strong> ${pokemon.abilities.join(", ")}</p>
-                    </div>
+            // Garder l'ID pour le bouton Réessayer
+            panneau_detail.dataset.id = id;
 
-                    <button type="button" class="btn-primary">
-                        Ajouter à l'équipe
-                    </button>
-                `;
+        });
 
-                let fermer=document.getElementById("fermer-detail");
-                fermer.addEventListener("click",()=>{
-                    panneau_detail.innerHTML="";
-                });
-      }
-      catch(error){
-        panneau_detail.innerHTML="<p>Une erreur est servenue </p>";
-        console.log(error);
-      }
-      finally{
-        article.dataset.loading="false";
-        article.classList.remove("opacity-50","pointer-events-none");
-      }
-      
-    })
-  })
+    });
 
 }
+
 // detail();
 // // Un clic sur une carte ouvre le panneau de détail :
 // // image, description, et statistiques affichées en barres.
@@ -214,9 +245,47 @@ export function detail(){
 // // -------------------------------------------------------------
 // 3. RECHERCHE
 export function rechercher() {
+
     let search = document.querySelector("#search");
 
-    search.addEventListener("change", async function () {
+    async function lancerRecherche(valeur) {
+
+        // Chargement
+        section_article.innerHTML = `
+            <p>Recherche en cours...</p>
+        `;
+
+        try {
+            let resultat = await rechercherPokemon(valeur);
+
+            // Vide
+            if (resultat === null) {
+                section_article.innerHTML = `
+                    <p>Aucune créature trouvée pour "${valeur}".</p>
+                `;
+                return;
+            }
+
+            // Succès
+            afficher([resultat]);
+            detail();
+
+        } catch (error) {
+
+            // Erreur
+            section_article.innerHTML = `
+                <p>Une erreur est survenue. Vérifiez votre connexion.</p>
+
+                <button type="button"
+                        id="reessayer-recherche"
+                        class="btn-outline">
+                    Réessayer
+                </button>
+            `;
+        }
+    }
+
+    search.addEventListener("change", function () {
 
         let valeur = search.value.trim().toLowerCase();
 
@@ -226,16 +295,20 @@ export function rechercher() {
             return;
         }
 
-        let resultat = await rechercherPokemon(valeur);
+        lancerRecherche(valeur);
+    });
 
-        section_article.innerHTML = "";
+    // Réessayer
+    section_article.addEventListener("click", function(event) {
 
-        if (resultat !== null) {
-            afficher([resultat]);
-            detail();
-        } else {
-            section_article.innerHTML = "<p>Pokémon introuvable !</p>";
+        if (event.target.id === "reessayer-recherche") {
+            let valeur = search.value.trim().toLowerCase();
+
+            if (valeur !== "") {
+                lancerRecherche(valeur);
+            }
         }
+
     });
 }
 
@@ -280,358 +353,351 @@ export function filter(){
 
 
 // // -------------------------------------------------------------
-// // 5. CRÉER UNE CRÉATURE
-// function ajouter(){
-//   let formulaire=document.querySelector("#creature-form");
-//   let level=document.getElementById("level");
-//   let id=document.getElementById("id");
-//   let nom=document.getElementById("name");
-//   let stat1=document.getElementById("stat1");
-//   let stat2=document.getElementById("stat2");
-//   let stat3=document.getElementById("stat3");
-//   let image=document.getElementById("image");
-//   let description=document.getElementById("description");
-//   let type=document.getElementById("type");
-
-//   let regexId=/^#\d{3}$/;
-//   let regexNom=/^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 .'-]{1,29}$/;
-//   let regexStats=/^\d{1,3}$/;
-//   let regexImage=/^https:\/\/\S+\.(png|jpe?g|webp|gif)$/i;
-//   let regexDescription=/^[\s\S]{10,200}$/;
+// 5. CRÉER UNE CRÉATURE
 
 
-//  //Validation id :
+export function ajouter() {
+    let formulaire = document.querySelector("#creature-form");
+    let level = document.getElementById("level");
+    let id = document.getElementById("id");
+    let nom = document.getElementById("name");
+    let stat1 = document.getElementById("stat1");
+    let stat2 = document.getElementById("stat2");
+    let stat3 = document.getElementById("stat3");
+    let image = document.getElementById("image");
+    let description = document.getElementById("description");
+    let type = document.getElementById("type");
+    let btn = document.querySelector("#btn");
 
-// id.addEventListener("input",function(event){
-//   let message=document.getElementById("error-message-id");
-//     if(event.target.tagName==="INPUT"){
-//       if(regexId.test(id.value)){
-//         id.classList.remove("error");
-//         id.classList.add("success");
-         
-//         message.textContent = "Numéro valide !";
+    // Regex
+    let regexId = /^#\d{3}$/;
+    let regexNom = /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 .'-]{1,29}$/;
+    let regexStats = /^\d{1,3}$/;
+    let regexImage = /^https:\/\/\S+\.(png|jpe?g|webp|gif)(\?.*)?$/i;
+    let regexDescription = /^[\s\S]{10,200}$/;
 
-//         message.classList.remove("message-error");
-//         message.classList.add("message-success");
+    // Vérifier si l'ID existe déjà
+    function idExiste() {
+        return creatures.some(function(pokemon) {
+            return pokemon.id === id.value.trim();
+        });
+    }
 
-//       }else {
-//         id.classList.remove("success");
-//         id.classList.add("error");
+    // Vérifier le formulaire
+    function verifierFormulaire() {
+        let valide =
+            regexId.test(id.value.trim()) &&
+            !idExiste() &&
+            regexNom.test(nom.value.trim()) &&
+            regexStats.test(stat1.value) &&
+            regexStats.test(stat2.value) &&
+            regexStats.test(stat3.value) &&
+            Number(stat1.value) <= 999 &&
+            Number(stat2.value) <= 999 &&
+            Number(stat3.value) <= 999 &&
+            regexImage.test(image.value.trim()) &&
+            regexDescription.test(description.value.trim()) &&
+            type.value !== "" &&
+            level.value !== "";
 
-//         message.textContent = "Numéro invalide !";
+        btn.hidden = !valide;
+    }
 
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
-//   // Validation name :
+    // Validation générale des champs
+    function validerChamp(champ, regex, messageId, texte) {
+        champ.addEventListener("input", function() {
+            let message = document.getElementById(messageId);
+            let valide = regex.test(champ.value.trim());
 
-//   nom.addEventListener("input",function(event){
-//     let message=document.getElementById("error-message-name")
-//     if(event.target.tagName==="INPUT"){
-//       if(regexNom.test(nom.value)){
-//         nom.classList.add("success");
-//         nom.classList.remove("error");
-//         message.textContent="Nom Valide !";
-//         message.classList.remove("message-error");
-//         message.classList.add("message-success");
-//       }else{
-//         nom.classList.remove("success");
-//         nom.classList.add("error");
+            champ.classList.toggle("success", valide);
+            champ.classList.toggle("error", !valide);
 
-//         message.textContent="Nom Invalide !";
+            message.textContent = valide
+                ? texte + " valide !"
+                : texte + " invalide !";
 
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
+            message.classList.toggle("message-success", valide);
+            message.classList.toggle("message-error", !valide);
 
-//   // Validation statistique 1 :
-//   stat1.addEventListener("input",function(event){
-//     let message=document.getElementById("error-message-stat1")
-//     if(event.target.tagName==="INPUT"){
-//       if(regexStats.test(stat1.value)){
-//         stat1.classList.add("success");
-//         stat1.classList.remove("error");
+            verifierFormulaire();
+        });
+    }
 
-//         message.textContent="Statistique valide !";
+    // Validation ID
+    id.addEventListener("input", function() {
+        let message = document.getElementById("error-message-id");
+        let valide = regexId.test(id.value.trim());
+        let existe = idExiste();
 
-//         message.classList.add("message-success");
-//         message.classList.remove("message-error");
-//       }else{
-//         stat1.classList.remove("success");
-//         stat1.classList.add("error");
+        let resultat = valide && !existe;
 
-//         message.textContent="Statistique invalide !";
+        if (!valide) {
+            message.textContent = "Numéro invalide !";
+        } else if (existe) {
+            message.textContent = "Ce numéro existe déjà !";
+        } else {
+            message.textContent = "Numéro valide !";
+        }
 
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
+        id.classList.toggle("success", resultat);
+        id.classList.toggle("error", !resultat);
 
-//   // Validation statistique 2 :
-//   stat2.addEventListener("input",function(event){
-//     let message=document.getElementById("error-message-stat2");
-//     if(event.target.tagName==="INPUT"){
-//       if(regexStats.test(stat2.value)){
-//         stat2.classList.add("success");
-//         stat2.classList.remove("error");
-       
-//         message.textContent="Statistique valide !";
+        message.classList.toggle("message-success", resultat);
+        message.classList.toggle("message-error", !resultat);
 
-//         message.classList.add("message-success");
-//         message.classList.remove("message-error");
-//       }else{
-//         stat2.classList.remove("success");
-//         stat2.classList.add("error");
+        verifierFormulaire();
+    });
 
-//         message.textContent="Statistique invalide !";
+    // Validation des autres champs
+    validerChamp(nom, regexNom, "error-message-name", "Nom");
+    validerChamp(stat1, regexStats, "error-message-stat1", "Statistique");
+    validerChamp(stat2, regexStats, "error-message-stat2", "Statistique");
+    validerChamp(stat3, regexStats, "error-message-stat3", "Statistique");
+    validerChamp(image, regexImage, "error-message-image", "Image");
+    validerChamp(description, regexDescription, "error-message-description", "Description");
 
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
+    type.addEventListener("change", verifierFormulaire);
+    level.addEventListener("change", verifierFormulaire);
 
-//   // Validation statistique 3 :
-//   stat3.addEventListener("input",function(event){
-//     let message=document.getElementById("error-message-stat3")
-//     if(event.target.tagName==="INPUT"){
-//       if(regexStats.test(stat3.value)){
-//         stat3.classList.add("success");
-//         stat3.classList.remove("error");
+    // Créer une créature
+    function ajouterCreature() {
+        verifierFormulaire();
 
-//         message.textContent="Statistique valide !";
+        if (btn.hidden) {
+            return false;
+        }
 
-//         message.classList.add("message-success");
-//         message.classList.remove("message-error");
-//       }else{
-//         stat3.classList.remove("success");
-//         stat3.classList.add("error");
+        let nouvelleCreature = {
+            id: id.value.trim(),
+            name: nom.value.trim(),
+            type: type.value,
+            level: level.value,
+            stats: {
+                hp: Number(stat1.value),
+                attack: Number(stat2.value),
+                defence: Number(stat3.value)
+            },
+            image: image.value.trim(),
+            description: description.value.trim()
+        };
 
-//         message.textContent="Statistique invalide !";
+        creatures.push(nouvelleCreature);
 
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
+        return true;
+    }
 
-//   // Validation image :
-//   image.addEventListener("input",function(event){
-//     let message=document.getElementById("error-message-image")
-//     if(event.target.tagName==="INPUT"){
-//       if(regexImage.test(image.value)){
-//         image.classList.add("success");
-//         image.classList.remove("error");
+    // Submit du formulaire
+    formulaire.addEventListener("submit", function(event) {
+        event.preventDefault();
 
-//         message.textContent="Image valide !";
+        let resultat = ajouterCreature();
 
-//         message.classList.add("message-success");
-//         message.classList.remove("message-error");
-//       }else{
-//         image.classList.remove("success");
-//         image.classList.add("error");
+        if (resultat) {
+            afficher(creatures);
+            detail();
 
-//         message.textContent="Image invalide !";
+            formulaire.reset();
+            btn.hidden = true;
 
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
+            document.querySelector("#message-success").textContent =
+                "Créature ajoutée avec succès !";
+        }
+    });
 
-//   // Validation description :
-//   description.addEventListener("input",function(event){
-//     let message=document.getElementById("error-message-description")
-//     if(event.target.tagName==="TEXTAREA"){
-//       if(regexDescription.test(description.value)){
-//         description.classList.add("success");
-//         description.classList.remove("error");
-
-//         message.textContent="Description valide !";
-
-//         message.classList.add("message-success");
-//         message.classList.remove("message-error");
-//       }else{
-//         description.classList.remove("success");
-//         description.classList.add("error");
-
-//         message.textContent="Description invalide !";
-
-//         message.classList.remove("message-success");
-//         message.classList.add("message-error");
-//       }
-//       verifierFormulaire()
-//     }
-//   });
+    verifierFormulaire();
+}
 
 
-
-//   let btn = document.querySelector("#btn");
-
-// function verifierFormulaire() {
-//     if (
-//         regexId.test(id.value) &&
-//         regexNom.test(nom.value) &&
-//         regexStats.test(stat1.value) &&
-//         regexStats.test(stat2.value) &&
-//         regexStats.test(stat3.value) &&
-//         regexImage.test(image.value) &&
-//         regexDescription.test(description.value)
-//     ) {
-//         btn.hidden = false;
-//     } else {
-//         btn.hidden = true;
-//     }
-// }
-// function ajouterCreature() {
-//     if (
-//         regexId.test(id.value) &&
-//         regexNom.test(nom.value) &&
-//         regexStats.test(stat1.value) &&
-//         regexStats.test(stat2.value) &&
-//         regexStats.test(stat3.value) &&
-//         regexImage.test(image.value) &&
-//         regexDescription.test(description.value)
-//     ) {
-//         let nouvelleCreature = {
-//             id: id.value,
-//             name: nom.value,
-//             type: type.value,
-//             level: level.value,
-//             stats: {
-//                 hp: Number(stat1.value),
-//                 attack: Number(stat2.value),
-//                 defence: Number(stat3.value)
-//             },
-//             image: image.value,
-//             description: description.value
-//         };
-
-//         creatures.push(nouvelleCreature);
-
-//         console.log(creatures);
-//     }
-// }
-//   formulaire.addEventListener("submit",function(event){
-//     event.preventDefault();
-//     ajouterCreature();
-//     afficher(creatures);
-//     detail();
-//   })
-// }
-// ajouter();
-
-// // Validez chaque champ du formulaire avec une expression régulière
-// // (voir le tableau du brief). Affichez le message d'erreur sous le
-// // champ, et n'ajoutez jamais une créature invalide.
-// // -------------------------------------------------------------
+// Validez chaque champ du formulaire avec une expression régulière
+// (voir le tableau du brief). Affichez le message d'erreur sous le
+// champ, et n'ajoutez jamais une créature invalide.
+// -------------------------------------------------------------
 
 
 
 // // -------------------------------------------------------------
-// // 6. MON ÉQUIPE
-// // Boutons « Ajouter à l'équipe » et « Retirer », gérés avec UN SEUL
-// // écouteur sur la grille et UN SEUL sur l'équipe (délégation).
-// // -------------------------------------------------------------
-// let equipe = [];
+// 6. MON ÉQUIPE
+// Boutons « Ajouter à l'équipe » et « Retirer », gérés avec UN SEUL
+// écouteur sur la grille et UN SEUL sur l'équipe (délégation).
+// -------------------------------------------------------------
 
-// let section_team = document.querySelector("#team");
-// let compteur = document.querySelector("#compteur");
-// let message_regles = document.querySelector("#message-regles");
-// let emplacements = document.querySelector("#emplacements");
+let equipe = [];
+let creatureSelectionnee = null;
 
-// function ajouterEquipe(creature) {
+let compteur = document.querySelector("#compteur");
+let message_regles = document.querySelector("#message-regles");
+let emplacements = document.querySelector("#emplacements");
+let panneau_detail = document.querySelector("#detail");
+let grille = document.querySelector("#grid");
 
-//     if (equipe.some(function (element) {
-//         return element.id === creature.id;
-//     })) {
-//         message_regles.textContent = "Cette créature est déjà dans l'équipe.";
-//         return;
-//     }
+// Ajouter une créature à l'équipe
+export function ajouterEquipe(creature) {
 
-//     if (equipe.length >= 6) {
-//         message_regles.textContent = "L'équipe est complète ! Maximum 6 créatures.";
-//         return;
-//     }
+    if (equipe.some(function(element) {
+        return element.id === creature.id;
+    })) {
+        message_regles.textContent =
+            "Cette créature est déjà dans l'équipe.";
+        return;
+    }
 
-//     equipe.push(creature);
+    if (equipe.length >= 6) {
+        message_regles.textContent =
+            "L'équipe est complète ! Maximum 6 créatures.";
+        return;
+    }
 
-//     afficherEquipe();
-// }
+    equipe.push(creature);
+    afficherEquipe();
+}
+
+// Afficher l'équipe
+function afficherEquipe() {
+
+    compteur.textContent = equipe.length + "/6";
+
+    // Mettre à jour le compteur dans le header
+    document.querySelector("#team-count").textContent = equipe.length;
+
+    emplacements.innerHTML = "";
+
+    for (let i = 0; i < 6; i++) {
+
+        if (i < equipe.length) {
+
+            let creature = equipe[i];
+
+            emplacements.innerHTML += `
+                <div class="flex flex-col items-center gap-1 rounded-xl border border-orange-300 p-2">
+                    <img src="${creature.image}"
+                         alt="${creature.name}"
+                         class="h-12 w-12 object-contain">
+
+                    <span class="text-sm font-bold">${creature.name}</span>
+
+                    <button
+                        type="button"
+                        data-action="retirer"
+                        data-id="${creature.id}"
+                        class="btn-outline">
+                        Retirer
+                    </button>
+                </div>
+            `;
+
+        } else {
+
+            emplacements.innerHTML += `
+                <div class="flex h-20 items-center justify-center rounded-xl border-2 border-dashed border-orange-300">
+                    +
+                </div>
+            `;
+        }
+    }
+
+    message_regles.textContent =
+        "Maximum 6 créatures. Chaque créature ne peut être ajoutée qu'une seule fois.";
+}
+
+// Retirer une créature
+function retirerEquipe(id) {
+
+    equipe = equipe.filter(function(creature) {
+        return creature.id !== id;
+    });
+
+    afficherEquipe();
+}
+
+// Ajouter depuis la grille (un seul listener)
+grille.addEventListener("click", function(event) {
+
+    let bouton = event.target.closest('[data-action="ajouter"]');
+
+    if (!bouton) {
+        return;
+    }
+
+    let id = bouton.dataset.id;
+
+    let creature = creatures.find(function(pokemon) {
+        return pokemon.id === id;
+    });
+
+    if (creature) {
+        ajouterEquipe(creature);
+    }
+});
+
+// Retirer depuis l'équipe (un seul listener)
+emplacements.addEventListener("click", function(event) {
+
+    let bouton = event.target.closest('[data-action="retirer"]');
+
+    if (!bouton) {
+        return;
+    }
+
+    retirerEquipe(bouton.dataset.id);
+});
+
+// Ajouter depuis le panneau détail
+panneau_detail.addEventListener("click", function(event) {
+
+    if (event.target.closest("#detail-add")) {
+
+        if (creatureSelectionnee === null) {
+            message_regles.textContent =
+                "Sélectionne d'abord une créature.";
+            return;
+        }
+
+        ajouterEquipe(creatureSelectionnee);
+    }
+});
+
+afficherEquipe();
 
 
 
-// function afficherEquipe() {
 
-//     compteur.textContent = equipe.length + "/6";
+// ajouter au favoris :
+export let favoris=lire_favoris();
+export function ajouter_favoris(id){
+    if(!favoris.includes(id)){
+        favoris.push(id);
+        souvegarder_favoris(favoris)
+    }
+};
 
-//     emplacements.innerHTML = "";
+// retirer de favoris :
+export function retirer_favoris(id){
+    if(favoris.includes(id)){
+        favoris=favoris.filter((elem)=>{
+            return elem!==id;
+        })
+    }
+    souvegarder_favoris(favoris)
+}
 
-//     for (let i = 0; i < 6; i++) {
 
-//         if (i < equipe.length) {
 
-//             let creature = equipe[i];
 
-//             emplacements.innerHTML += `
-//                 <div class="flex flex-col items-center gap-1 rounded-xl border border-orange-300 p-2">
-//                     <img src="${creature.image}"
-//                          alt="${creature.name}"
-//                          class="h-12 w-12 object-contain">
+export async function charger_favoris(){
+    let promises=favoris.map((elem)=>{
+        let id=Number(elem.replace("#",""))
+        return getPokemonDetail(id)
+    })
 
-//                     <span class="text-sm font-bold">${creature.name}</span>
-//                     <button
-//                         type="button"
-//                         data-action="retirer"
-//                         data-id="${creature.id}"
-//                         class="btn-outline">
-//                         Retirer
-//                     </button>
-//                 </div>
-//             `;
+    let result= await Promise.all(promises);
+    return result;
+}
 
-//         } else {
-
-//             emplacements.innerHTML += `
-//                 <div class="flex h-20 items-center justify-center rounded-xl border-2 border-dashed border-orange-300">
-//                     +
-//                 </div>
-//             `;
-//         }
-//     }
-
-//     message_regles.textContent =
-//         "Maximum 6 créatures. Chaque créature ne peut être ajoutée qu'une seule fois.";
-// }
-
-// afficherEquipe();
-
-// let bouton_detail = document.querySelector("#detail-add");
-
-// bouton_detail.addEventListener("click", function () {
-
-//     if (creatureSelectionnee === null) {
-//         message_regles.textContent = "Sélectionne d'abord une créature.";
-//         return;
-//     }
-
-//     ajouterEquipe(creatureSelectionnee);
-// });
-// // -------------------------------------------------------------
-// // 7. RÈGLES DE L'ÉQUIPE
-// // 6 créatures au maximum, pas de doublon, un message clair quand
-// // une action est refusée, et un compteur (x/6).
+// localStorage.clear()
+// -------------------------------------------------------------
+// 7. RÈGLES DE L'ÉQUIPE
+// 6 créatures au maximum, pas de doublon, un message clair quand
+// une action est refusée, et un compteur (x/6).
 // // -------------------------------------------------------------
 
 
