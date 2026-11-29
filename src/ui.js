@@ -42,7 +42,7 @@ export function afficher(creatures) {
             return `
                 <article class="flex flex-col gap-3 h-100 rounded-card w-[80%] bg-white border-2 border-orange-500 p-3 pb-4 transition-transform duration-300 hover:-translate-y-1 lg:w-[30%]">
                      <button class="btn-favori" data-id="${creature.id}">
-                        ☆
+                        ${favoris.includes(creature.id) ? "★" : "☆"}
                     </button>
                     <div class="relative flex h-36 items-center justify-center rounded-xl bg-brand-light">
                         <img src="${creature.image}" alt="" class="img_card">
@@ -674,7 +674,7 @@ export function ajouter_favoris(id){
 export function retirer_favoris(id){
     if(favoris.includes(id)){
         favoris=favoris.filter((elem)=>{
-            return elem===id;
+            return elem!==id;
         })
     }
     souvegarder_favoris(favoris)
